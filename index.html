@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LaTeX コードジェネレーター</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #101833;
+      --panel-2: #0f1a3b;
+      --text: #e8ecf5;
+      --muted: #a9b3c9;
+      --accent: #5aa9ff;
+      --accent-2: #8ef0c6;
+      --danger: #ff6b6b;
+      --border: #223055;
+      --code-bg: #0a1228;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+      background: radial-gradient(1200px 600px at 15% -10%, #11225544, transparent),
+                  radial-gradient(800px 400px at 100% 10%, #22556633, transparent),
+                  var(--bg);
+      color: var(--text);
+    }
+    h1 { font-size: 20px; margin: 0 0 16px; letter-spacing: 0.2px; }
+    .app {
+      max-width: 980px; margin: 0 auto; display: grid; gap: 16px;
+      grid-template-columns: 1fr; 
+    }
+    @media (min-width: 980px) {
+      .app { grid-template-columns: 1fr 1fr; }
+    }
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 6px 0 6px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    select, input[type="text"], textarea {
+      width: 100%; border: 1px solid var(--border); background: #0c1330; color: var(--text);
+      border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none;
+    }
+    textarea { min-height: 160px; resize: vertical; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; 
+      background: linear-gradient(180deg, #3b82f6, #2563eb);
+      color: white; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 600; cursor: pointer;
+      transition: transform .04s ease, filter .2s ease; user-select: none;
+    }
+    .btn.secondary { background: linear-gradient(180deg, #16a34a, #15803d); }
+    .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn:active { transform: translateY(1px); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+    .code {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px; position: relative; min-height: 160px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; white-space: pre; overflow: auto;
+    }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: #223055; color: #ccddff; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .grid-gap { display: grid; gap: 8px; }
+    .sep { height: 1px; background: var(--border); margin: 10px 0; }
+    .switch { display: inline-flex; align-items: center; gap: 8px; }
+    .switch input { accent-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header style="max-width:980px;margin:0 auto 10px;display:flex;align-items:center;gap:12px;">
+    <div class="badge">LaTeX helper</div>
+    <h1>LaTeX コードジェネレーター</h1>
+  </header>
+
+  <main class="app">
+    <!-- 左：入力パネル -->
+    <section class="card grid-gap">
+      <div class="row">
+        <div>
+          <label>作りたいものの種類</label>
+          <select id="type">
+            <option value="section">章（\section）</option>
+            <option value="subsection">章（\subsection）</option>
+            <option value="subsubsection">章（\subsubsection）</option>
+            <option value="paragraph">章（\paragraph）</option>
+            <option value="inline-math">数式（インライン: $...$）</option>
+            <option value="display-math">数式（ディスプレイ: \[ ... \]）</option>
+            <option value="equation">数式（equation環境 + ラベル）</option>
+          </select>
+        </div>
+        <div>
+          <label>オプション</label>
+          <div class="row">
+            <label class="switch"><input type="checkbox" id="escape"> 特殊文字をエスケープ</label>
+            <label class="switch"><input type="checkbox" id="addLabel"> ラベルを付与（章/数式）</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>タイトル / 数式ラベル名</label>
+          <input id="title" type="text" placeholder="例）レーザー荷電変換 / eq:laser-stripping" />
+          <div class="hint">章なら見出し、equationなら \label{...} の中身に使われます。</div>
+        </div>
+        <div>
+          <label>カスタム環境名（任意）</label>
+          <input id="env" type="text" placeholder="例）equation* / align / align*" />
+          <div class="hint">ここに入力すると標準の囲いを上書きします。</div>
+        </div>
+      </div>
+
+      <div>
+        <label>内容（文章または数式本体）</label>
+        <textarea id="content" placeholder="ここに本文や数式を入力"></textarea>
+        <div class="hint">インライン数式は $a^2 + b^2 = c^2$、ディスプレイは \[ E=mc^2 \] のように生成されます。</div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>前置き（任意・前に足す）</label>
+          <input id="prefix" type="text" placeholder="例）% ---- section start ----" />
+        </div>
+        <div>
+          <label>後置き（任意・後ろに足す）</label>
+          <input id="suffix" type="text" placeholder="例）% ---- end ----" />
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn" id="gen">コード生成</button>
+        <button class="btn secondary" id="copy">コピー</button>
+        <button class="btn ghost" id="clear">クリア</button>
+      </div>
+    </section>
+
+    <!-- 右：生成結果 -->
+    <section class="card grid-gap">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div class="badge">Generated LaTeX</div>
+        <small class="muted" id="status">準備完了</small>
+      </div>
+      <div class="code" id="output" spellcheck="false"></div>
+      <div class="sep"></div>
+      <div class="grid-gap">
+        <label>スニペット例（そのまま使える最小例）</label>
+<pre class="code" aria-label="snippet">\documentclass[luatex]{bxjsarticle}
+\usepackage{amsmath, amssymb}
+\usepackage{luatexja}
+\begin{document}
+% ここにジェネレータで作ったコードを貼り付け
+\end{document}</pre>
+        <span class="hint">bxjsarticle + LuaLaTeX を想定。必要に応じて環境を調整してください。</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function sanitizeLabel(s) {
+      return (s || "")
+        .toLowerCase()
+        .replace(/\\\w+\{[^}]*\}/g, "") // remove TeX commands
+        .replace(/[^a-z0-9\-_:]+/g, "-") // keep a-z0-9-_
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 64);
+    }
+
+    function escapeLatex(s) {
+      if (!s) return "";
+      return s
+        .replace(/\\/g, "\\textbackslash{}")
+        .replace(/([#%&_$])/g, "\\$1")
+        .replace(/\{/g, "\\{")
+        .replace(/\}/g, "\\}")
+        .replace(/\^/g, "\\textasciicircum{}")
+        .replace(/~/g, "\\textasciitilde{}")
+        ;
+    }
+
+    function build() {
+      const type = $("type").value;
+      const escape = $("escape").checked;
+      const addLabel = $("addLabel").checked;
+      const titleRaw = $("title").value.trim();
+      const envRaw = $("env").value.trim();
+      const prefix = $("prefix").value;
+      const suffix = $("suffix").value;
+      let body = $("content").value;
+
+      const title = escape ? escapeLatex(titleRaw) : titleRaw;
+      const labelName = sanitizeLabel(titleRaw || $("title").placeholder);
+      const label = addLabel && labelName ? `\\label{${labelName}}` : "";
+
+      if (escape && (type.startsWith("inline") || type.includes("math") || type === "equation")) {
+        // 数式はそのままにしたいケースが多いので、escapeは文章のみ適用
+      } else if (escape) {
+        body = escapeLatex(body);
+      }
+
+      let env = envRaw; // 任意環境で上書き可能
+      let code = "";
+
+      const withPrefixSuffix = (middle) => [prefix, middle, suffix].filter(Boolean).join("\n");
+
+      switch (type) {
+        case "section":
+        case "subsection":
+        case "subsubsection":
+        case "paragraph": {
+          const cmd = `\\${type}`;
+          const titleLine = title ? `${cmd}{${title}}` : cmd;
+          const labelLine = label ? ` ${label}` : "";
+          code = `${titleLine}${labelLine}\n\n${body}`.trim();
+          break;
+        }
+        case "inline-math": {
+          const math = body || "a^2 + b^2 = c^2";
+          code = `$${math}$`;
+          if (addLabel) {
+            const l = label || `\\label{${sanitizeLabel($("title").value || "eq-inline")}}`;
+            code = `{${code} ${l}}`;
+          }
+          break;
+        }
+        case "display-math": {
+          const math = body || "E=mc^2";
+          if (!env) env = "display"; // 特殊扱い
+          if (env === "display") {
+            code = `\\[\n  ${math}\n\\]`;
+          } else {
+            code = `\\begin{${env}}\n  ${math}\n\\end{${env}}`;
+          }
+          if (addLabel) {
+            const l = label || `\\label{${sanitizeLabel($("title").value || "eq")}}`;
+            // ラベルは環境内先頭に付与
+            code = code.replace(/\\\[(\n)?/, `\\[\n  ${l}\n`)
+                       .replace(/\\begin\{([^}]+)\}(\n)?/, (m)=>`${m}  ${l}\n`);
+          }
+          break;
+        }
+        case "equation": {
+          const math = body || "E = mc^2";
+          if (!env) env = "equation"; // 既定
+          const l = addLabel ? (label || `\\label{${sanitizeLabel($("title").value || "eq")}}`) : "";
+          code = `\\begin{${env}}\n  ${l ? l + "\n  " : ""}${math}\n\\end{${env}}`;
+          break;
+        }
+      }
+
+      return withPrefixSuffix(code);
+    }
+
+    function render() {
+      const code = build();
+      $("output").textContent = code;
+      $("status").textContent = `${new Date().toLocaleTimeString()} に更新`;
+    }
+
+    ["type","escape","addLabel","title","env","content","prefix","suffix"].forEach(id => {
+      $(id).addEventListener("input", render);
+      $(id).addEventListener("change", render);
+    });
+
+    $("gen").addEventListener("click", render);
+    $("copy").addEventListener("click", async () => {
+      const text = $("output").textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        $("status").textContent = "コピーしました ✅";
+      } catch (e) {
+        $("status").textContent = "クリップボードにアクセスできません。テキストを選択してコピーしてください。";
+      }
+    });
+    $("clear").addEventListener("click", () => {
+      ["title","env","content","prefix","suffix"].forEach(id => $(id).value = "");
+      $("type").value = "section";
+      $("escape").checked = false;
+      $("addLabel").checked = false;
+      render();
+    });
+
+    // 初期レンダー
+    render();
+  </script>
+</body>
+</html>
